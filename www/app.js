@@ -1,7 +1,7 @@
 (() => {
   const KEY = 'stat-climber-v1';
   const XP_PER_LEVEL = 100;
-  const XP_PER_WORKOUT = 20;            // level every 5 workouts that include that kind of exercise
+  const XP_PER_WORKOUT = 10;            // one bar segment per workout; level every 10 workouts with that kind of exercise
   const FREE_LEVEL_CAP = 5;
   const FREE_MAX_ROUTINES = 1;
   const FREE_MAX_EXERCISES = 6;
@@ -94,10 +94,12 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  let justGained = new Set(); // stats that grew on the last Workout Complete, for the segment flash
   function bar(name, color, l, sub) {
     const on = Math.round(l.fill * 10);
+    const fresh = justGained.has(name) && !l.capped;
     const cells = Array.from({ length: 10 }, (_, i) =>
-      `<i class="${i < on ? 'on' : ''}" style="${i < on ? `background:${color};color:${color}` : ''}"></i>`).join('');
+      `<i class="${i < on ? 'on' : ''} ${fresh && (on ? i === on - 1 : true) ? 'new' : ''}" style="${i < on ? `background:${color};color:${color}` : ''}"></i>`).join('');
     const tail = l.capped ? ' · <span style="color:var(--orange)">Free max · Pro to climb</span>' : (sub ? ' · ' + sub : '');
     return `<div class="stat" ${l.capped ? 'data-pro' : ''}><div class="stat-top"><span class="stat-name" style="color:${color}">${name}</span>
       <span class="stat-lvl">Level ${l.level}${tail}</span></div><div class="bar">${cells}</div></div>`;
@@ -355,12 +357,14 @@
       : `${after.thisWeek} of ${S.goal} this week`;
     $('cel-lvl').textContent = ups.length ? 'LEVEL UP · ' + ups.join(' · ') : '';
     $('cel-gains').innerHTML = gains.map(g => `<span>${g}</span>`).join('');
+    justGained = new Set([after.stamina > before.stamina && 'Stamina', after.strength > before.strength && 'Strength',
+      after.cLvl > before.cLvl && 'Consistency'].filter(Boolean));
     $('celebrate').classList.add('show');
     if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
     render();
   }
   $('complete-btn').onclick = complete;
-  $('cel-close').onclick = () => $('celebrate').classList.remove('show');
+  $('cel-close').onclick = () => { $('celebrate').classList.remove('show'); renderHome(); justGained = new Set(); };
 
   // checklist, skip and pause on Home
   $('today').addEventListener('click', e => {

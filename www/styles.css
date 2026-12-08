@@ -187,3 +187,5 @@
   .edit-ex input, .edit-ex select, .routine-head input { min-width: 0; width: 100%; }
   .edit-ex .rm { grid-row: 1 / 4; }
   #today .ex:first-child { border-top: 0; margin-top: 0; padding-top: 4px; }
+  .bar i.new { animation: seg 1.2s ease-out 3; }
+  @keyframes seg { 0% { filter: brightness(1); transform: scaleY(1); } 40% { filter: brightness(2.2); transform: scaleY(1.35); } 100% { filter: brightness(1); transform: scaleY(1); } }
