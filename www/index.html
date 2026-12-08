@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b12">
+<title>Stat Climber</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<nav><div class="in">
+  <button data-page="home" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-page="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progress</button>
+  <button data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Settings</button>
+</div></nav>
+<div class="wrap">
+
+  <!-- HOME -->
+  <section class="page active" id="page-home">
+    <h1 id="today-label"></h1>
+    <div class="hello display" id="hello"></div>
+
+    <div class="panel ring-row">
+      <div class="ring">
+        <svg width="132" height="132" viewBox="0 0 132 132">
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4fa3"/><stop offset="1" stop-color="#ffb547"/></linearGradient></defs>
+          <circle cx="66" cy="66" r="56" fill="none" stroke="#242434" stroke-width="12"/>
+          <circle class="ring-arc" id="ring-arc" cx="66" cy="66" r="56" fill="none" stroke="url(#g)" stroke-width="12" stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86"/>
+          <circle cx="66" cy="66" r="40" fill="none" stroke="#1f2b33" stroke-width="10"/>
+          <circle class="ring-arc" id="ring-arc2" cx="66" cy="66" r="40" fill="none" stroke="#3ee6d2" stroke-width="10" stroke-linecap="round" stroke-dasharray="251.33" stroke-dashoffset="251.33"/>
+        </svg>
+        <div class="center"><div><div class="big" id="ring-num">0/4</div><div class="small">week</div></div></div>
+      </div>
+      <div class="ring-side">
+        <div class="label" style="color:var(--pink)">Workouts</div><div class="val" id="side-workouts">0 / 4</div>
+        <div class="label" style="color:var(--cyan)">Cardio minutes</div><div class="val" id="side-cardio">0 / 120</div>
+        <div class="label">Weeks in a row</div><div class="val" id="side-weeks" style="margin-bottom:0">0</div>
+      </div>
+    </div>
+
+    <h2>Stats</h2>
+    <div class="panel" id="bars"></div>
+
+    <h2 id="routine-title">Today's routine</h2>
+    <div class="panel" id="today"></div>
+
+    <button class="complete" id="complete-btn">Workout Complete</button>
+    <div class="hint" id="hint"></div>
+  </section>
+
+  <!-- STATS -->
+  <section class="page" id="page-stats">
+    <div class="hello display">Progress</div>
+    <div class="grid2">
+      <div class="tile"><div class="n" id="t-total">0</div><div class="l">Workouts</div></div>
+      <div class="tile"><div class="n" id="t-month">0</div><div class="l">This month</div></div>
+      <div class="tile"><div class="n" id="t-weeks">0</div><div class="l">Weeks in a row</div></div>
+      <div class="tile"><div class="n" id="t-best">0</div><div class="l">Best run of weeks</div></div>
+    </div>
+    <h2>Times completed</h2>
+    <div class="panel" id="counts"></div>
+    <h2 id="weeks-title">Last 4 weeks</h2>
+    <div class="panel"><div class="weeks" id="weeks"></div></div>
+    <div class="panel teaser" id="stats-teaser"><span class="note">See up to a year of weekly history with Pro.</span><button class="btn" data-pro>Pro</button></div>
+    <h2>Calendar</h2>
+    <div class="panel"><div class="cal" id="cal"></div></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="page" id="page-settings">
+    <div class="hello display">Settings</div>
+    <div class="panel">
+      <label class="row">Your name <input id="s-name" placeholder="Optional" style="width:150px"></label>
+      <label class="row">Workouts per week goal <select id="s-goal"></select></label>
+      <label class="row">Cardio minutes per week goal <input type="number" id="s-cardio" min="10" step="10" inputmode="numeric" style="width:90px"></label>
+      <label class="row">Reminder time <input type="time" id="s-time"></label>
+    </div>
+    <div class="panel" style="margin-top:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <div><b>Workout reminder</b><div class="note" id="notif-status">Off</div></div>
+        <button class="btn primary" id="notif-btn">Turn on</button>
+      </div>
+    </div>
+
+    <h2>Workout days</h2>
+    <div class="panel">
+      <div class="daypick" id="s-days"></div>
+      <div class="daysched" id="s-sched" style="margin-top:12px"></div>
+    </div>
+
+    <h2>Routines</h2>
+    <div id="s-routines"></div>
+    <button class="btn" id="add-routine" style="margin-top:10px">+ Add routine</button>
+    <p class="note">Cardio exercises raise <b>Stamina</b>. Strength exercises raise <b>Strength</b>. Paused exercises stay off your routine until you turn them back on. Changes save on their own.</p>
+
+    <h2>Plan</h2>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <div><b id="plan-name">Free</b><div class="note" id="plan-note"></div></div>
+        <button class="btn primary" id="plan-btn" data-pro>Go Pro</button>
+      </div>
+      <button class="btn" id="redo-setup" style="margin-top:12px">Pick a new starter plan</button>
+    </div>
+
+    <h2>Data</h2>
+    <div class="panel">
+      <p class="note" style="margin-top:0">Your data is stored on this phone. Cloud backup is coming soon.</p>
+      <button class="btn" id="export-csv">Export workouts (CSV)</button>
+      <button class="btn" id="undo-last" style="margin-top:8px">Remove last logged workout</button>
+      <button class="btn" id="erase" style="margin-top:8px;color:var(--pink)">Erase all my data</button>
+    </div>
+    <p class="note"><a href="privacy.html" style="color:var(--muted)">Privacy policy</a> · <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="dev-pro"> Preview Pro (testing only)</label></p>
+  </section>
+</div>
+
+<!-- Celebration -->
+<div class="celebrate" id="celebrate">
+  <div>
+    <div class="title display">Workout<br>Complete</div>
+    <div class="sub" id="cel-sub"></div>
+    <div class="lvl" id="cel-lvl"></div>
+    <div class="gains" id="cel-gains"></div>
+    <button class="btn primary" id="cel-close">Nice</button>
+  </div>
+</div>
+
+<!-- Onboarding -->
+<div class="ob" id="ob" hidden><div class="wrap" id="ob-body"></div></div>
+
+<!-- Paywall -->
+<div class="pw" id="pw"><div class="wrap">
+  <span class="pro-tag" style="margin:0">PRO</span>
+  <h3 class="display">Keep climbing</h3>
+  <p class="note" id="pw-reason">Unlock the full Stat Climber.</p>
+  <ul>
+    <li><b>Plans that change by day:</b> legs Monday, upper Wednesday, cardio Friday</li>
+    <li><b>All starter plans:</b> Upper / Lower, Push / Pull / Legs, Fat Loss Mix, Glutes &amp; Legs and more</li>
+    <li><b>Unlimited levels</b> on Stamina, Strength and Consistency (Free stops at level 5)</li>
+    <li><b>Unlimited routines</b> and exercises</li>
+    <li><b>A year of weekly history</b> on your Progress page</li>
+  </ul>
+  <button class="plan sel" data-plan="yearly"><span><b>Yearly</b><small>7-day free trial · just $1.67 a month</small></span><span class="price">$19.99</span></button>
+  <button class="plan" data-plan="monthly"><span><b>Monthly</b><small>Cancel anytime</small></span><span class="price">$2.99</span></button>
+  <button class="complete" id="pw-buy" style="margin-top:10px">Start free trial</button>
+  <div class="hint" id="pw-msg"></div>
+  <button class="linkbtn" id="pw-close" style="display:block;margin:10px auto">Not now</button>
+</div></div>
+
+<script src="presets.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
