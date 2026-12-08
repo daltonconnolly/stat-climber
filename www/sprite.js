@@ -41,108 +41,132 @@
     return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
   };
 
-  // a: { shape, skin, hair, hairColor, outfit }   p: { stage 0..4, vitality 0..1 }
+  // Pixel-art renderer: builds the character on a 32 x 36 grid, adds a dark outline,
+  // and outputs crisp SVG squares so it stays sharp at any size.
+  const W = 32, H = 36, CX = 16, INK = '#241a33';
+  const PX = { lean: 3, average: 4, curvy: 4, solid: 5 };   // torso half-width
+  const HIP = { lean: 3, average: 4, curvy: 5, solid: 5 };  // hip half-width
+  const LEG = { lean: 2, average: 2, curvy: 3, solid: 3 };  // leg width
+
   function draw(a, p = {}, size = 150) {
-    const sh = SHAPES.find(s => s.id === a.shape) || SHAPES[1];
     const skin = SKINS[a.skin ?? 1], hc = HAIR_COLORS[a.hairColor ?? 1];
     const of = OUTFITS.find(o => o.id === a.outfit) || OUTFITS[0];
     const st = p.stage || 0, vit = Math.max(0, Math.min(1, p.vitality || 0));
-    const m = st / 4; // muscle tone 0..1
-    const uid = Math.random().toString(36).slice(2, 7);
+    const shape = PX[a.shape] ? a.shape : 'average';
+    const g = Array.from({ length: H }, () => Array(W).fill(null));
+    const set = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) g[y][x] = c; };
+    const rect = (x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, c); };
+    // mirrored fill: offset from the centre line, width w
+    const sym = (off, w, y0, y1, c) => { rect(CX + off, y0, CX + off + w - 1, y1, c); rect(CX - off - w, y0, CX - off - 1, y1, c); };
 
-    const cx = 60, headY = 38 - st * 0.6;      // stands a little taller as it grows
-    const shoulder = sh.torso / 2 + 3 + m * 5;  // broader shoulders
-    const limb = sh.limb + m * 3;               // thicker arms and legs
-    const torsoTop = 62 - st * 0.6, waistY = 96, hipW = sh.hip / 2, legTop = 100, legBot = 138;
-    const glow = 0.15 + vit * 0.45 + m * 0.25;
-    const out = [];
+    const skinD = shade(skin, -0.1), topL = shade(of.top, 0.22), topD = shade(of.top, -0.14), hcL = shade(hc, 0.14);
+    const half = PX[shape] + (st >= 2 ? 1 : 0), hip = HIP[shape], legW = LEG[shape], armW = shape === 'solid' || st >= 2 ? 3 : 2;
+    const lift = st >= 4 ? 1 : 0; // stands a touch taller at the top stage
 
-    // aura
-    out.push(`<defs><radialGradient id="au${uid}"><stop offset="0" stop-color="${of.top}" stop-opacity="${glow.toFixed(2)}"/>
-      <stop offset="1" stop-color="${of.top}" stop-opacity="0"/></radialGradient></defs>
-      <ellipse cx="${cx}" cy="86" rx="58" ry="74" fill="url(#au${uid})"/>
-      <ellipse cx="${cx}" cy="150" rx="${30 + m * 6}" ry="5" fill="#000" opacity=".35"/>`);
-    if (vit > 0.5) for (let i = 0; i < 5; i++) {
-      const x = 14 + i * 23, y = 30 + ((i * 37) % 70);
-      out.push(`<path d="M${x} ${y - 4}L${x + 1.2} ${y - 1.2}L${x + 4} ${y}L${x + 1.2} ${y + 1.2}L${x} ${y + 4}L${x - 1.2} ${y + 1.2}L${x - 4} ${y}L${x - 1.2} ${y - 1.2}Z" fill="#fff" opacity=".75"/>`);
-    }
-
-    // long hair behind the body
-    if (a.hair === 'long') out.push(`<path d="M${cx - 22} ${headY} Q${cx - 26} ${headY + 34} ${cx - 16} ${headY + 40} L${cx + 16} ${headY + 40} Q${cx + 26} ${headY + 34} ${cx + 22} ${headY} Z" fill="${hc}"/>`);
-    if (a.hair === 'pony') out.push(`<path d="M${cx + 16} ${headY - 10} Q${cx + 34} ${headY + 2} ${cx + 26} ${headY + 30} Q${cx + 22} ${headY + 12} ${cx + 14} ${headY - 2} Z" fill="${hc}"/>`);
+    // hair behind the head
+    if (a.hair === 'long') { rect(11, 5 - lift, 12, 15 - lift, hc); rect(19, 5 - lift, 20, 15 - lift, hc); }
+    if (a.hair === 'pony') { rect(20, 5 - lift, 21, 7 - lift, hc); rect(21, 8 - lift, 22, 12 - lift, hc); set(21, 13 - lift, hc); }
 
     // legs + shoes
-    const legGap = Math.max(3, hipW - limb - 2);
-    for (const s of [-1, 1]) {
-      const x = cx + s * (legGap / 2 + limb / 2) - limb / 2;
-      out.push(`<rect x="${x}" y="${legTop}" width="${limb + 1}" height="${legBot - legTop}" rx="${limb / 2}" fill="${skin}"/>`);
-      const shoe = st >= 3 ? of.top : '#e9e6f5';
-      out.push(`<rect x="${x - 2}" y="${legBot - 4}" width="${limb + 6}" height="8" rx="4" fill="${shoe}" ${st >= 3 ? `style="filter:drop-shadow(0 0 4px ${of.top})"` : ''}/>`);
+    for (const s of [1, -1]) {
+      const x0 = s > 0 ? CX + 1 : CX - 1 - legW;
+      rect(x0, 24, x0 + legW - 1, 29, skin);
+      set(s > 0 ? x0 : x0 + legW - 1, 29, skinD);
+      const shoe = st >= 3 ? of.top : '#ecebf5';
+      rect(s > 0 ? x0 : x0 - 1, 30, s > 0 ? x0 + legW : x0 + legW - 1, 31, shoe);
+      if (st >= 3) set(s > 0 ? x0 + legW : x0 - 1, 30, '#fff');
     }
     // shorts
-    out.push(`<path d="M${cx - hipW} ${waistY - 4} L${cx + hipW} ${waistY - 4} L${cx + hipW + 1} ${legTop + 12} L${cx + 2} ${legTop + 12} L${cx} ${legTop + 4} L${cx - 2} ${legTop + 12} L${cx - hipW - 1} ${legTop + 12} Z" fill="${of.bottom}"/>`);
+    sym(0, hip, 21, 22, of.bottom); sym(1, Math.max(2, legW), 23, 23, of.bottom);
+
+    // torso
+    sym(0, half, 13 - lift, 15 - lift, of.top);
+    sym(0, half, 16 - lift, 18, of.top);
+    sym(0, hip, 19, 20, of.top);
+    rect(CX - half, 13 - lift, CX - half, 20, topD); // side shading
+    set(CX - 1, 13 - lift, skin); set(CX, 13 - lift, skin); // neckline
+    if (st >= 2) { set(CX - 2, 16 - lift, topL); set(CX - 1, 15 - lift, topL); set(CX, 15 - lift, topL); set(CX + 1, 16 - lift, topL); }
+    if (st >= 4) { // champion medal
+      set(CX - 2, 14 - lift, '#ff4fa3'); set(CX + 1, 14 - lift, '#ff4fa3'); set(CX - 1, 15 - lift, '#ff4fa3'); set(CX, 15 - lift, '#ff4fa3');
+      rect(CX - 1, 16 - lift, CX, 17 - lift, '#ffd166'); set(CX - 1, 16 - lift, '#fff3c4');
+    }
 
     // arms
-    const armY = torsoTop + 4;
-    for (const s of [-1, 1]) {
-      const sx = cx + s * shoulder;
-      if (st >= 3) { // flex pose: upper arm out, forearm up
-        const ex = sx + s * 18, ey = armY + 2;
-        out.push(`<path d="M${sx} ${armY + 4} L${ex} ${ey + 4}" stroke="${skin}" stroke-width="${limb + 1}" stroke-linecap="round"/>`);
-        out.push(`<path d="M${ex} ${ey + 4} L${ex + s * 2} ${ey - 18}" stroke="${skin}" stroke-width="${limb}" stroke-linecap="round"/>`);
-        out.push(`<circle cx="${sx + s * 10}" cy="${armY + 1}" r="${limb / 2 + 2 + m * 2}" fill="${skin}"/>`); // bicep
-        out.push(`<circle cx="${ex + s * 2}" cy="${ey - 20}" r="${limb / 2 + 1}" fill="${skin}"/>`);
-        if (st >= 1) out.push(`<rect x="${ex + s * 2 - limb / 2 - 1}" y="${ey - 12}" width="${limb + 2}" height="5" rx="2" fill="${of.top}"/>`);
+    for (const s of [1, -1]) {
+      const ax = s > 0 ? CX + half : CX - half - armW; // inner edge of the arm column
+      if (st >= 3) { // flex pose: upper arm out, forearm up, fist
+        const ux0 = s > 0 ? CX + half : CX - half - 4, ux1 = ux0 + 3;
+        rect(ux0, 13 - lift, ux1, 14 - lift, skin);
+        const fx0 = s > 0 ? ux1 - 1 : ux0, fx1 = fx0 + 1;
+        rect(fx0, 9 - lift, fx1, 12 - lift, skin);
+        rect(fx0 - (s > 0 ? 0 : 1), 7 - lift, fx1 + (s > 0 ? 1 : 0), 8 - lift, skin); // fist
+        set(s > 0 ? ux0 + 1 : ux1 - 1, 12 - lift, skin); // bicep bump
+        set(s > 0 ? ux0 + 2 : ux1 - 2, 12 - lift, skinD);
+        rect(fx0, 10 - lift, fx1, 10 - lift, of.top); // wristband
       } else {
-        const hx = sx + s * (4 + st * 2), hy = waistY + 8;
-        out.push(`<path d="M${sx} ${armY + 2} L${hx} ${hy}" stroke="${skin}" stroke-width="${limb}" stroke-linecap="round"/>`);
-        if (st >= 2) { // wristband 75-85% of the way down the arm
-          const at = t => [sx + (hx - sx) * t, armY + 2 + (hy - armY - 2) * t];
-          const [x1, y1] = at(0.74), [x2, y2] = at(0.84);
-          out.push(`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${of.top}" stroke-width="${limb + 2}" stroke-linecap="butt"/>`);
-        }
-        if (m > 0) out.push(`<path d="M${sx + s * 2} ${armY + 8} q${s * 4} 6 ${s * 1} 12" stroke="${shade(skin, -0.12)}" stroke-width="1.6" fill="none"/>`);
+        rect(ax, 13 - lift, ax + armW - 1, 20, skin);
+        rect(s > 0 ? ax + armW - 1 : ax, 14 - lift, s > 0 ? ax + armW - 1 : ax, 19, skinD);
+        rect(ax, 21, ax + armW - 1, 21, skin); // hand
+        if (st >= 2) rect(ax, 19, ax + armW - 1, 19, of.top); // wristband
       }
     }
 
-    // torso (tank top)
-    const tw = sh.torso / 2 + m * 3;
-    out.push(`<path d="M${cx - shoulder + 2} ${torsoTop + 2} Q${cx} ${torsoTop - 4} ${cx + shoulder - 2} ${torsoTop + 2}
-      L${cx + tw} ${waistY - 14} Q${cx + hipW} ${waistY - 6} ${cx + hipW} ${waistY} L${cx - hipW} ${waistY} Q${cx - hipW} ${waistY - 6} ${cx - tw} ${waistY - 14} Z" fill="${of.top}"/>`);
-    out.push(`<path d="M${cx - 7} ${torsoTop - 1} Q${cx} ${torsoTop + 6} ${cx + 7} ${torsoTop - 1}" fill="${skin}"/>`);
-    if (st >= 2) out.push(`<path d="M${cx - 8} ${torsoTop + 16} L${cx} ${torsoTop + 12} L${cx + 8} ${torsoTop + 16}" stroke="${shade(of.top, 0.25)}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`);
-    if (st >= 4) out.push(`<circle cx="${cx}" cy="${torsoTop + 24}" r="7" fill="#ffd166" stroke="#fff3c4" stroke-width="2"/>
-      <path d="M${cx} ${torsoTop + 20} l1.5 3 3.2.4-2.4 2.2.6 3.2-2.9-1.6-2.9 1.6.6-3.2-2.4-2.2 3.2-.4Z" fill="#b8860b"/>
-      <path d="M${cx - 5} ${torsoTop + 2} L${cx} ${torsoTop + 17} L${cx + 5} ${torsoTop + 2}" stroke="#ff4fa3" stroke-width="3" fill="none"/>`);
-
     // neck + head
-    out.push(`<rect x="${cx - 5}" y="${headY + 16}" width="10" height="10" fill="${shade(skin, -0.06)}"/>`);
-    const headR = 21 + sh.face * 0.8;
-    out.push(`<circle cx="${cx}" cy="${headY}" r="${headR}" fill="${skin}"/>`);
+    rect(CX - 1, 12 - lift, CX, 12 - lift, skinD);
+    const hy = 4 - lift;
+    rect(12, hy, 19, hy + 7, skin);
+    for (const [x, y] of [[12, hy], [19, hy], [12, hy + 7], [19, hy + 7]]) set(x, y, null);
 
     // hair on top
-    const hTop = headY - headR;
-    const hairs = {
-      short: `<path d="M${cx - headR} ${headY - 2} Q${cx - headR} ${hTop - 4} ${cx} ${hTop - 3} Q${cx + headR + 2} ${hTop - 2} ${cx + headR} ${headY - 2} Q${cx + 8} ${hTop + 8} ${cx - headR} ${headY - 2}Z" fill="${hc}"/>`,
-      long: `<path d="M${cx - headR - 1} ${headY + 6} Q${cx - headR - 2} ${hTop - 4} ${cx} ${hTop - 3} Q${cx + headR + 2} ${hTop - 4} ${cx + headR + 1} ${headY + 6} Q${cx + headR - 4} ${hTop + 10} ${cx} ${hTop + 8} Q${cx - headR + 4} ${hTop + 10} ${cx - headR - 1} ${headY + 6}Z" fill="${hc}"/>`,
-      pony: `<path d="M${cx - headR} ${headY - 1} Q${cx - headR} ${hTop - 4} ${cx} ${hTop - 3} Q${cx + headR + 1} ${hTop - 3} ${cx + headR} ${headY - 1} Q${cx} ${hTop + 9} ${cx - headR} ${headY - 1}Z" fill="${hc}"/>`,
-      bun: `<circle cx="${cx}" cy="${hTop - 6}" r="9" fill="${hc}"/><path d="M${cx - headR} ${headY - 1} Q${cx - headR} ${hTop - 3} ${cx} ${hTop - 2} Q${cx + headR} ${hTop - 3} ${cx + headR} ${headY - 1} Q${cx} ${hTop + 9} ${cx - headR} ${headY - 1}Z" fill="${hc}"/>`,
-      curly: Array.from({ length: 9 }, (_, i) => { const ang = Math.PI * (1.05 + i * 0.112); return `<circle cx="${(cx + Math.cos(ang) * (headR + 1)).toFixed(1)}" cy="${(headY + Math.sin(ang) * (headR + 1)).toFixed(1)}" r="8" fill="${hc}"/>`; }).join(''),
-      buzz: `<path d="M${cx - headR + 1} ${headY - 4} Q${cx} ${hTop - 3} ${cx + headR - 1} ${headY - 4} Q${cx} ${hTop + 4} ${cx - headR + 1} ${headY - 4}Z" fill="${hc}" opacity=".85"/>`,
+    const hairTop = {
+      short: () => { rect(13, hy - 1, 18, hy - 1, hc); rect(12, hy, 19, hy + 1, hc); set(12, hy + 2, hc); set(19, hy + 2, hc); rect(14, hy - 1, 16, hy - 1, hcL); },
+      buzz: () => { rect(13, hy - 1, 18, hy - 1, hc); rect(12, hy, 19, hy, hc); set(12, hy + 1, hc); set(19, hy + 1, hc); },
+      long: () => { rect(13, hy - 1, 18, hy - 1, hc); rect(12, hy, 19, hy + 1, hc); rect(12, hy + 2, 12, hy + 6, hc); rect(19, hy + 2, 19, hy + 6, hc); rect(14, hy - 1, 16, hy - 1, hcL); },
+      pony: () => { rect(13, hy - 1, 18, hy - 1, hc); rect(12, hy, 19, hy + 1, hc); set(12, hy + 2, hc); set(19, hy + 2, hc); rect(14, hy - 1, 16, hy - 1, hcL); },
+      bun: () => { rect(14, hy - 3, 17, hy - 2, hc); rect(13, hy - 1, 18, hy - 1, hc); rect(12, hy, 19, hy + 1, hc); set(12, hy + 2, hc); set(19, hy + 2, hc); set(15, hy - 3, hcL); },
+      curly: () => { for (const x of [12, 13, 15, 16, 18, 19]) set(x, hy - 2, hc); rect(11, hy - 1, 20, hy + 1, hc); rect(11, hy + 2, 11, hy + 4, hc); rect(20, hy + 2, 20, hy + 4, hc); for (const x of [13, 16, 19]) set(x, hy - 1, hcL); },
     };
-    out.push(hairs[a.hair] || hairs.short);
-    if (st >= 1) out.push(`<rect x="${cx - headR}" y="${headY - 9}" width="${headR * 2}" height="6" rx="3" fill="${of.top}"/>`);
+    (hairTop[a.hair] || hairTop.short)();
+    if (st >= 1) rect(12, hy + 1, 19, hy + 1, of.top); // headband
 
-    // face: gets more confident with stage
-    const eyeY = headY + 2;
-    out.push(`<circle cx="${cx - 7}" cy="${eyeY}" r="2.4" fill="#1c1410"/><circle cx="${cx + 7}" cy="${eyeY}" r="2.4" fill="#1c1410"/>
-      <circle cx="${cx - 6.2}" cy="${eyeY - 0.8}" r=".8" fill="#fff"/><circle cx="${cx + 7.8}" cy="${eyeY - 0.8}" r=".8" fill="#fff"/>
-      <ellipse cx="${cx - 12}" cy="${eyeY + 6}" rx="3.4" ry="2" fill="#ff7aa8" opacity="${(0.25 + vit * 0.35).toFixed(2)}"/>
-      <ellipse cx="${cx + 12}" cy="${eyeY + 6}" rx="3.4" ry="2" fill="#ff7aa8" opacity="${(0.25 + vit * 0.35).toFixed(2)}"/>`);
-    const smile = 2 + st * 0.9 + vit * 1.5;
-    out.push(`<path d="M${cx - 5} ${eyeY + 8} Q${cx} ${eyeY + 8 + smile} ${cx + 5} ${eyeY + 8}" stroke="#7a2e3a" stroke-width="2" fill="${st >= 3 ? '#fff' : 'none'}" stroke-linecap="round"/>`);
+    // face
+    rect(14, hy + 3, 14, hy + 4, INK); rect(17, hy + 3, 17, hy + 4, INK);
+    set(14, hy + 3, '#3a2b4a'); set(17, hy + 3, '#3a2b4a');
+    if (vit > 0.25 || st >= 2) { set(13, hy + 5, '#ff8fb5'); set(18, hy + 5, '#ff8fb5'); }
+    if (st >= 3) { rect(15, hy + 6, 16, hy + 6, '#7a2e3a'); set(14, hy + 5, '#7a2e3a'); set(17, hy + 5, '#7a2e3a'); }
+    else rect(15, hy + 6, 16, hy + 6, '#7a2e3a');
 
-    return `<svg viewBox="0 0 120 160" width="${size}" height="${size * 4 / 3}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Your climber">${out.join('')}</svg>`;
+    // outline pass
+    const filled = (x, y) => x >= 0 && x < W && y >= 0 && y < H && g[y][x] && g[y][x] !== INK;
+    const outline = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+      if (!g[y][x] && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) outline.push([x, y]);
+    for (const [x, y] of outline) g[y][x] = INK;
+
+    // aura, shadow, sparkles
+    const out = [];
+    const glow = 0.12 + vit * 0.35 + (st / 4) * 0.25;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (g[y][x]) continue;
+      const d = Math.hypot((x - 15.5) / 14, (y - 17) / 17);
+      if (d < 1 && (x + y) % 2 === 0) out.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="${of.top}" opacity="${(glow * (1 - d)).toFixed(2)}"/>`);
+    }
+    out.push(`<rect x="9" y="33" width="14" height="1" fill="#000" opacity=".35"/><rect x="11" y="34" width="10" height="1" fill="#000" opacity=".2"/>`);
+    if (vit > 0.5 || st >= 3) for (const [x, y] of [[4, 6], [27, 10], [5, 22], [26, 25]]) {
+      out.push(`<rect x="${x}" y="${y - 1}" width="1" height="3" fill="#fff"/><rect x="${x - 1}" y="${y}" width="3" height="1" fill="#fff"/>`);
+    }
+    // pixels, merged into horizontal runs
+    for (let y = 0; y < H; y++) {
+      let x = 0;
+      while (x < W) {
+        const c = g[y][x];
+        if (!c) { x++; continue; }
+        let x2 = x; while (x2 + 1 < W && g[y][x2 + 1] === c) x2++;
+        out.push(`<rect x="${x}" y="${y}" width="${x2 - x + 1}" height="1" fill="${c}"/>`);
+        x = x2 + 1;
+      }
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" width="${size}" height="${Math.round(size * H / W)}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Your climber">${out.join('')}</svg>`;
   }
 
   window.Climber = { draw, stageOf, SHAPES, SKINS, HAIR_COLORS, HAIRS, OUTFITS, STAGES, STAGE_AT };

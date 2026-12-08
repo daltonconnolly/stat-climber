@@ -106,7 +106,7 @@
   // avatar creator, used in setup and from Settings
   function creatorHTML(a) {
     const sw = (key, list, render) => `<div class="pick" data-key="${key}">${list.map((v, i) => render(v, i)).join('')}</div>`;
-    return `<div class="creator"><div class="creator-preview" id="cr-prev">${C.draw(a, { stage: 0, vitality: .4 }, 130)}</div>
+    return `<div class="creator"><div class="creator-preview" id="cr-prev">${C.draw(a, { stage: 0, vitality: .4 }, 128)}</div>
       <div class="creator-opts">
         <div class="lbl">Body shape</div>${sw('shape', C.SHAPES, v => `<button data-val="${v.id}" class="${a.shape === v.id ? 'on' : ''}">${v.label}</button>`)}
         <div class="lbl">Skin</div>${sw('skin', C.SKINS, (v, i) => `<button data-val="${i}" class="dot ${a.skin === i ? 'on' : ''}" style="background:${v}" aria-label="Skin ${i + 1}"></button>`)}
@@ -121,7 +121,7 @@
       const key = b.parentElement.dataset.key, v = b.dataset.val;
       a[key] = key === 'skin' || key === 'hairColor' ? +v : v;
       b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-      root.querySelector('#cr-prev').innerHTML = C.draw(a, { stage: 0, vitality: .4 }, 130);
+      root.querySelector('#cr-prev').innerHTML = C.draw(a, { stage: 0, vitality: .4 }, 128);
       onChange && onChange(a);
     });
   }
@@ -138,7 +138,7 @@
   function renderClimber(st) {
     const box = $('climber');
     if (!S.avatar) {
-      box.innerHTML = `<div class="climber-empty"><div>${C.draw(defaultAvatar(), { stage: 0, vitality: 0 }, 70)}</div>
+      box.innerHTML = `<div class="climber-empty"><div>${C.draw(defaultAvatar(), { stage: 0, vitality: 0 }, 64)}</div>
         <div><b>Meet your climber</b><div class="note">A mini you that gets stronger as you level up.</div>
         <button class="btn primary" id="cl-make" style="margin-top:8px">Make my climber</button></div></div>`;
       $('cl-make').onclick = openCreatorSheet; return;
@@ -147,7 +147,7 @@
     const total = lvl(st.stamina).level + lvl(st.strength).level + st.cLvl;
     const nextAt = C.STAGE_AT[stage + 1];
     box.innerHTML = `<div class="climber-row">
-      <div class="climber-fig">${C.draw(S.avatar, { stage, vitality: vit }, 120)}</div>
+      <div class="climber-fig">${C.draw(S.avatar, { stage, vitality: vit }, 128)}</div>
       <div class="climber-side">
         <div class="label">Your climber</div><div class="val">${info.name}</div>
         <div class="note">${nextAt ? `Next: ${info.next} at ${nextAt - total} more level${nextAt - total === 1 ? '' : 's'}` : 'Fully evolved. Keep the streak alive!'}</div>
@@ -433,7 +433,7 @@
     const s0 = climberStage(before), s1 = climberStage(after);
     if (S.avatar && s1 > s0) ups.unshift(`Your climber evolved: ${C.STAGES[s1].name}!`);
     $('cel-lvl').textContent = ups.length ? 'LEVEL UP · ' + ups.join(' · ') : '';
-    $('cel-fig').innerHTML = S.avatar ? C.draw(S.avatar, { stage: s1, vitality: vitality() }, 110) : '';
+    $('cel-fig').innerHTML = S.avatar ? C.draw(S.avatar, { stage: s1, vitality: vitality() }, 128) : '';
     $('cel-gains').innerHTML = gains.map(g => `<span>${g}</span>`).join('');
     justGained = new Set([after.stamina > before.stamina && 'Stamina', after.strength > before.strength && 'Strength',
       after.cLvl > before.cLvl && 'Consistency'].filter(Boolean));
