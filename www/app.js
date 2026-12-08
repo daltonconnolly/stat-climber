@@ -14,8 +14,7 @@
   const defaults = () => ({
     onboarded: false, pro: false,
     name: '', goalType: 'habit', experience: 'new', where: 'gym',
-    days: [1, 3, 5], goal: 3, flexMode: 'auto',
-    avatar: null, waterGoal: 8, well: {}, // well: { 'YYYY-MM-DD': { water, ate } } cardioGoal: 120, time: '07:00', reminders: false,
+    days: [1, 3, 5], goal: 3, flexMode: 'auto', cardioGoal: 120, time: '07:00', reminders: false,
     presetId: null, routines: [], dayRoutine: {}, // weekday -> routine id
     day: { date: '', checked: [], skipped: [] },
     log: [], // { date, routine, ex: [{ id, name, type, min }] }
@@ -91,77 +90,6 @@
     return { level, fill, capped: false };
   }
 
-  // ---------- your climber ----------
-  const C = window.Climber;
-  const defaultAvatar = () => ({ shape: 'average', skin: 1, hair: 'short', hairColor: 1, outfit: 'pink' });
-  const wellToday = () => (S.well[today()] ||= { water: 0, ate: false });
-  function vitality() { // last 7 days of water + healthy eating, 0..1
-    let t = 0;
-    for (let i = 0; i < 7; i++) { const w = S.well[ymd(addDays(new Date(), -i))];
-      if (w) t += Math.min(w.water / S.waterGoal, 1) * 0.5 + (w.ate ? 0.5 : 0); }
-    return t / 7;
-  }
-  function climberStage(st) { return C.stageOf(lvl(st.stamina).level + lvl(st.strength).level + st.cLvl); }
-
-  // avatar creator, used in setup and from Settings
-  function creatorHTML(a) {
-    const sw = (key, list, render) => `<div class="pick" data-key="${key}">${list.map((v, i) => render(v, i)).join('')}</div>`;
-    return `<div class="creator"><div class="creator-preview" id="cr-prev">${C.draw(a, { stage: 0, vitality: .4 }, 128)}</div>
-      <div class="creator-opts">
-        <div class="lbl">Body shape</div>${sw('shape', C.SHAPES, v => `<button data-val="${v.id}" class="${a.shape === v.id ? 'on' : ''}">${v.label}</button>`)}
-        <div class="lbl">Skin</div>${sw('skin', C.SKINS, (v, i) => `<button data-val="${i}" class="dot ${a.skin === i ? 'on' : ''}" style="background:${v}" aria-label="Skin ${i + 1}"></button>`)}
-        <div class="lbl">Hair</div>${sw('hair', C.HAIRS, v => `<button data-val="${v.id}" class="${a.hair === v.id ? 'on' : ''}">${v.label}</button>`)}
-        ${sw('hairColor', C.HAIR_COLORS, (v, i) => `<button data-val="${i}" class="dot ${a.hairColor === i ? 'on' : ''}" style="background:${v}" aria-label="Hair color ${i + 1}"></button>`)}
-        <div class="lbl">Outfit</div>${sw('outfit', C.OUTFITS, v => `<button data-val="${v.id}" data-lock="${v.pro && !S.pro ? 1 : ''}" class="dot ${a.outfit === v.id ? 'on' : ''}" style="background:linear-gradient(${v.top} 55%, ${v.bottom} 55%)" aria-label="Outfit ${v.id}">${v.pro && !S.pro ? '<span class="lock">PRO</span>' : ''}</button>`)}
-      </div></div>`;
-  }
-  function wireCreator(root, a, onChange) {
-    root.querySelectorAll('.pick button').forEach(b => b.onclick = () => {
-      if (b.dataset.lock) { paywall('More outfits are part of Pro.'); return; }
-      const key = b.parentElement.dataset.key, v = b.dataset.val;
-      a[key] = key === 'skin' || key === 'hairColor' ? +v : v;
-      b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-      root.querySelector('#cr-prev').innerHTML = C.draw(a, { stage: 0, vitality: .4 }, 128);
-      onChange && onChange(a);
-    });
-  }
-  function openCreatorSheet() {
-    const a = { ...(S.avatar || defaultAvatar()) };
-    $('ob').hidden = false;
-    $('ob-body').innerHTML = `<div class="q display">Your climber</div><p class="sub">Make it look like you. It gets stronger as you level up.</p>
-      ${creatorHTML(a)}<div class="foot"><button class="btn" id="cr-cancel">Cancel</button><button class="btn primary" id="cr-save">Save</button></div>`;
-    wireCreator($('ob-body'), a);
-    $('cr-cancel').onclick = () => { $('ob').hidden = true; };
-    $('cr-save').onclick = () => { S.avatar = a; save(); $('ob').hidden = true; render(); };
-  }
-
-  function renderClimber(st) {
-    const box = $('climber');
-    if (!S.avatar) {
-      box.innerHTML = `<div class="climber-empty"><div>${C.draw(defaultAvatar(), { stage: 0, vitality: 0 }, 64)}</div>
-        <div><b>Meet your climber</b><div class="note">A mini you that gets stronger as you level up.</div>
-        <button class="btn primary" id="cl-make" style="margin-top:8px">Make my climber</button></div></div>`;
-      $('cl-make').onclick = openCreatorSheet; return;
-    }
-    const stage = climberStage(st), info = C.STAGES[stage], w = wellToday(), vit = vitality();
-    const total = lvl(st.stamina).level + lvl(st.strength).level + st.cLvl;
-    const nextAt = C.STAGE_AT[stage + 1];
-    box.innerHTML = `<div class="climber-row">
-      <div class="climber-fig">${C.draw(S.avatar, { stage, vitality: vit }, 128)}</div>
-      <div class="climber-side">
-        <div class="label">Your climber</div><div class="val">${info.name}</div>
-        <div class="note">${nextAt ? `Next: ${info.next} at ${nextAt - total} more level${nextAt - total === 1 ? '' : 's'}` : 'Fully evolved. Keep the streak alive!'}</div>
-        <div class="well">
-          <button class="wbtn" id="w-water"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" fill="var(--cyan)"/></svg>
-            <span><b>${w.water}</b>/${S.waterGoal} water</span></button>
-          <button class="wbtn ${w.ate ? 'on' : ''}" id="w-ate"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 7c2-3 7-3 7 2 0 6-5 11-7 11S5 15 5 9c0-5 5-5 7-2z" fill="${w.ate ? 'var(--orange)' : '#3a3a52'}"/><path d="M12 7c0-2 1-3 3-4" stroke="#6ee06e" stroke-width="2" fill="none"/></svg>
-            <span>${w.ate ? 'Ate well today' : 'Ate well?'}</span></button>
-        </div>
-      </div></div>`;
-    $('w-water').onclick = () => { const w = wellToday(); w.water = w.water >= S.waterGoal + 4 ? 0 : w.water + 1; save(); renderHome(); if (navigator.vibrate) navigator.vibrate(10); };
-    $('w-ate').onclick = () => { const w = wellToday(); w.ate = !w.ate; save(); renderHome(); };
-  }
-
   // ---------- render ----------
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -220,7 +148,6 @@
     $('today-label').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
     const h = d.getHours(), greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
     $('hello').textContent = S.name ? `${greet}, ${S.name}` : greet;
-    renderClimber(stats());
     $('ring-arc').style.strokeDashoffset = 351.86 * (1 - Math.min(st.thisWeek / S.goal, 1));
     $('ring-num').textContent = `${st.thisWeek}/${S.goal}`;
     $('ring-arc2').style.strokeDashoffset = 251.33 * (1 - Math.min(st.cardioWeek / S.cardioGoal, 1));
@@ -321,8 +248,6 @@
         <label class="row" style="border:0;padding:0"><span>What should we call you?</span></label>
         <input id="ob-name" value="${esc(a.name || '')}" placeholder="Name (optional)" style="width:100%;margin-top:8px">`,
       read: a => { a.name = $('ob-name').value.trim(); return true; } },
-    { q: 'Make your climber', sub: 'A mini you that gets stronger, fitter and more energetic as you level up.', render: a => creatorHTML(a.avatar),
-      after: a => wireCreator($('ob-body'), a.avatar) },
     { q: "What's your main goal?", pick: 'goalType', options: [
         ['habit', 'Build a workout habit', 'Show up consistently and watch it add up'],
         ['weight', 'Lose weight', 'Mix of strength and cardio'],
@@ -367,7 +292,7 @@
 
   function startOnboarding() {
     OB.step = 0;
-    OB.a = { name: S.name, goalType: S.goalType, experience: S.experience, where: S.where, days: [...S.days], time: S.time, presetId: null, goal: 0, cardioGoal: 0, avatar: { ...(S.avatar || defaultAvatar()) } };
+    OB.a = { name: S.name, goalType: S.goalType, experience: S.experience, where: S.where, days: [...S.days], time: S.time, presetId: null, goal: 0, cardioGoal: 0 };
     $('ob').hidden = false; drawStep();
   }
   function drawStep() {
@@ -389,7 +314,7 @@
   }
   function finishOnboarding() {
     const a = OB.a;
-    Object.assign(S, { name: a.name, goalType: a.goalType, experience: a.experience, where: a.where, days: a.days, time: a.time, goal: a.goal, cardioGoal: a.cardioGoal, avatar: a.avatar });
+    Object.assign(S, { name: a.name, goalType: a.goalType, experience: a.experience, where: a.where, days: a.days, time: a.time, goal: a.goal, cardioGoal: a.cardioGoal });
     const p = PRESETS.find(x => x.id === a.presetId);
     if (p) applyPreset(p);
     else { S.presetId = 'custom'; S.routines = [{ id: uid(), name: 'My routine', exercises: [{ id: uid(), name: '', detail: '3 x 10', type: 'strength', paused: false }] }]; assignDays(); }
@@ -430,10 +355,7 @@
     $('cel-sub').textContent = after.thisWeek >= S.goal
       ? (after.thisWeek === S.goal ? 'Weekly goal hit!' : `${after.thisWeek} this week. Above and beyond.`)
       : `${after.thisWeek} of ${S.goal} this week`;
-    const s0 = climberStage(before), s1 = climberStage(after);
-    if (S.avatar && s1 > s0) ups.unshift(`Your climber evolved: ${C.STAGES[s1].name}!`);
     $('cel-lvl').textContent = ups.length ? 'LEVEL UP · ' + ups.join(' · ') : '';
-    $('cel-fig').innerHTML = S.avatar ? C.draw(S.avatar, { stage: s1, vitality: vitality() }, 128) : '';
     $('cel-gains').innerHTML = gains.map(g => `<span>${g}</span>`).join('');
     justGained = new Set([after.stamina > before.stamina && 'Stamina', after.strength > before.strength && 'Strength',
       after.cLvl > before.cLvl && 'Consistency'].filter(Boolean));
@@ -513,7 +435,6 @@
     save(); renderSettings();
   };
   $('redo-setup').onclick = startOnboarding;
-  $('edit-climber').onclick = openCreatorSheet;
   $('export-csv').onclick = () => {
     const rows = [['date', 'routine', 'exercise', 'type', 'cardio_minutes']];
     for (const l of S.log) for (const x of l.ex) rows.push([l.date, l.routine || '', x.name, x.type, x.min || 0]);
