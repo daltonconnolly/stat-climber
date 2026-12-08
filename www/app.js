@@ -14,7 +14,7 @@
   const defaults = () => ({
     onboarded: false, pro: false,
     name: '', goalType: 'habit', experience: 'new', where: 'gym',
-    days: [1, 3, 5], goal: 3, cardioGoal: 120, time: '07:00', reminders: false,
+    days: [1, 3, 5], goal: 3, flexMode: 'auto', cardioGoal: 120, time: '07:00', reminders: false,
     presetId: null, routines: [], dayRoutine: {}, // weekday -> routine id
     day: { date: '', checked: [], skipped: [] },
     log: [], // { date, routine, ex: [{ id, name, type, min }] }
@@ -184,7 +184,7 @@
   function renderSettings() {
     $('s-name').value = S.name;
     $('s-goal').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(n => `<option ${n == S.goal ? 'selected' : ''}>${n}</option>`).join('');
-    $('s-time').value = S.time; $('s-cardio').value = S.cardioGoal;
+    $('s-time').value = S.time; $('s-cardio').value = S.cardioGoal; $('s-flex').value = S.flexMode || 'auto';
     $('s-days').innerHTML = WEEK_ORDER.map(wd => `<button data-wd="${wd}" class="${isWorkoutDay(wd) ? 'on' : ''}">${DAY_LETTERS[wd]}</button>`).join('');
     // per-day routine (Pro)
     const multi = S.routines.length > 1;
@@ -320,7 +320,7 @@
     else { S.presetId = 'custom'; S.routines = [{ id: uid(), name: 'My routine', exercises: [{ id: uid(), name: '', detail: '3 x 10', type: 'strength', paused: false }] }]; assignDays(); }
     S.onboarded = true; save();
     $('ob').hidden = true;
-    render();
+    render(); applyPosture();
     if (S.presetId === 'custom') document.querySelector('nav button[data-page=settings]').click();
     if (LN) LN.requestPermissions().then(p => { S.reminders = p.display === 'granted'; save(); syncReminders(); }).catch(() => {});
   }
@@ -487,8 +487,35 @@
     S.reminders = !S.reminders; save(); syncReminders();
   };
 
+  // ---------- half-folded (Galaxy Flip Flex mode) ----------
+  // Stats on the top half, checklist and Workout Complete on the bottom half.
+  // Detection: the Android app reports the hinge natively (MainActivity -> window.__fold);
+  // browsers use the Viewport Segments API. "Always" splits the screen in half as a fallback.
+  let flexPaused = false, lastFolded = null, nativeHingeY = null;
+  window.__fold = y => { nativeHingeY = typeof y === 'number' ? y : null; applyPosture(); };
+  function applyPosture() {
+    const segs = window.viewport && window.viewport.segments;
+    const webFolded = !!(segs && segs.length === 2 && segs[1].y > segs[0].y);
+    const folded = nativeHingeY !== null || webFolded;
+    if (folded !== lastFolded) { flexPaused = false; lastFolded = folded; }
+    const on = S.onboarded && !flexPaused && (S.flexMode === 'on' || (S.flexMode !== 'off' && folded));
+    document.body.classList.toggle('flex', on);
+    if (!on) return;
+    const mid = Math.round(innerHeight / 2);
+    const topH = nativeHingeY !== null ? nativeHingeY - 12 : webFolded ? segs[0].height : mid - 12;
+    const botY = nativeHingeY !== null ? nativeHingeY + 12 : webFolded ? segs[1].y : mid + 12;
+    document.documentElement.style.setProperty('--top-h', topH + 'px');
+    document.documentElement.style.setProperty('--bot-y', botY + 'px');
+    if (!$('page-home').classList.contains('active')) document.querySelector('nav button[data-page=home]').click();
+  }
+  addEventListener('resize', applyPosture);
+  if (navigator.devicePosture) navigator.devicePosture.addEventListener('change', applyPosture);
+  try { matchMedia('(vertical-viewport-segments: 2)').addEventListener('change', applyPosture); } catch {}
+  $('flex-exit').onclick = () => { flexPaused = true; applyPosture(); };
+  $('s-flex').onchange = e => { S.flexMode = e.target.value; save(); applyPosture(); };
+
   // ---------- start ----------
-  if (!S.onboarded || !S.routines.length) startOnboarding(); else render();
+  if (!S.onboarded || !S.routines.length) startOnboarding(); else { render(); applyPosture(); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.onboarded) render(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor) navigator.serviceWorker.register('sw.js');
 })();

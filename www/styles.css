@@ -189,3 +189,19 @@
   #today .ex:first-child { border-top: 0; margin-top: 0; padding-top: 4px; }
   .bar i.new { animation: seg 1.2s ease-out 3; }
   @keyframes seg { 0% { filter: brightness(1); transform: scaleY(1); } 40% { filter: brightness(2.2); transform: scaleY(1.35); } 100% { filter: brightness(1); transform: scaleY(1); } }
+
+  /* Half-folded (Flex mode): stats on the top screen, routine and buttons on the bottom */
+  .flex-only { display: none; }
+  body.flex .flex-only { display: block; }
+  body.flex { padding: 0; overflow: hidden; }
+  body.flex nav { display: none; }
+  body.flex .wrap { padding: 0; max-width: none; }
+  body.flex #page-home > h1, body.flex #page-home > .hello, body.flex #page-home h2 { display: none; }
+  body.flex .pane-top { position: fixed; top: 0; left: 0; right: 0; height: var(--top-h, 50vh); padding: 10px 16px;
+    display: flex; flex-direction: column; justify-content: center; gap: 10px; overflow: hidden; }
+  body.flex .pane-top .ring-row { padding: 10px 16px; }
+  body.flex .pane-top .ring { transform: scale(.85); margin: -10px; }
+  body.flex .pane-top .stat { margin-bottom: 8px; }
+  body.flex .pane-bottom { position: fixed; top: var(--bot-y, 50vh); left: 0; right: 0; bottom: 0; padding: 8px 16px 48px; overflow-y: auto; }
+  body.flex #today { padding: 4px 16px; }
+  body.flex .complete { margin: 12px 0 4px; padding: 18px; }

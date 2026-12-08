@@ -22,6 +22,7 @@
     <h1 id="today-label"></h1>
     <div class="hello display" id="hello"></div>
 
+    <div class="pane-top">
     <div class="panel ring-row">
       <div class="ring">
         <svg width="132" height="132" viewBox="0 0 132 132">
@@ -42,12 +43,16 @@
 
     <h2>Stats</h2>
     <div class="panel" id="bars"></div>
+    </div>
+    <div class="pane-bottom">
 
     <h2 id="routine-title">Today's routine</h2>
     <div class="panel" id="today"></div>
 
     <button class="complete" id="complete-btn">Workout Complete</button>
     <div class="hint" id="hint"></div>
+    <div class="flex-only" style="text-align:center"><button class="linkbtn" id="flex-exit">Full view &amp; settings</button></div>
+    </div>
   </section>
 
   <!-- STATS -->
@@ -76,6 +81,8 @@
       <label class="row">Workouts per week goal <select id="s-goal"></select></label>
       <label class="row">Cardio minutes per week goal <input type="number" id="s-cardio" min="10" step="10" inputmode="numeric" style="width:90px"></label>
       <label class="row">Reminder time <input type="time" id="s-time"></label>
+      <label class="row">Half-folded layout (Galaxy Flip)
+        <select id="s-flex"><option value="auto">Auto</option><option value="on">Always</option><option value="off">Off</option></select></label>
     </div>
     <div class="panel" style="margin-top:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
