@@ -41,121 +41,188 @@
     return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
   };
 
-  // Pixel-art renderer: builds the character on a 32 x 36 grid, adds a dark outline,
-  // and outputs crisp SVG squares so it stays sharp at any size.
-  const W = 32, H = 36, CX = 16, INK = '#241a33';
-  const PX = { lean: 3, average: 4, curvy: 4, solid: 5 };   // torso half-width
-  const HIP = { lean: 3, average: 4, curvy: 5, solid: 5 };  // hip half-width
-  const LEG = { lean: 2, average: 2, curvy: 3, solid: 3 };  // leg width
+  // Pixel-art renderer: builds the character on a 64 x 72 grid from shaded shapes,
+  // adds a dark outline, and outputs crisp SVG squares so it stays sharp at any size.
+  const W = 64, H = 72, CX = 32, INK = '#221830';
+  const BODY = { // shoulders, waist, hips, arm radius, leg radius
+    lean: { sh: 9, wa: 7, hip: 8, arm: 2.4, leg: 3.1 },
+    average: { sh: 10, wa: 8, hip: 9, arm: 2.8, leg: 3.5 },
+    curvy: { sh: 10, wa: 7.5, hip: 11, arm: 2.9, leg: 4.1 },
+    solid: { sh: 12, wa: 10.5, hip: 11, arm: 3.4, leg: 4.4 },
+  };
 
   function draw(a, p = {}, size = 150) {
     const skin = SKINS[a.skin ?? 1], hc = HAIR_COLORS[a.hairColor ?? 1];
     const of = OUTFITS.find(o => o.id === a.outfit) || OUTFITS[0];
     const st = p.stage || 0, vit = Math.max(0, Math.min(1, p.vitality || 0));
-    const shape = PX[a.shape] ? a.shape : 'average';
+    const b = BODY[a.shape] || BODY.average, m = st / 4;
     const g = Array.from({ length: H }, () => Array(W).fill(null));
-    const set = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) g[y][x] = c; };
-    const rect = (x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, c); };
-    // mirrored fill: offset from the centre line, width w
-    const sym = (off, w, y0, y1, c) => { rect(CX + off, y0, CX + off + w - 1, y1, c); rect(CX - off - w, y0, CX - off - 1, y1, c); };
+    const set = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (c && x >= 0 && x < W && y >= 0 && y < H) g[y][x] = c; };
+    const pal = c => ({ base: c, dark: shade(c, -0.13), deep: shade(c, -0.24), light: shade(c, 0.12) });
+    const SK = pal(skin), HC = pal(hc), TOP = pal(of.top), BOT = pal(of.bottom);
 
-    const skinD = shade(skin, -0.1), topL = shade(of.top, 0.22), topD = shade(of.top, -0.14), hcL = shade(hc, 0.14);
-    const half = PX[shape] + (st >= 2 ? 1 : 0), hip = HIP[shape], legW = LEG[shape], armW = shape === 'solid' || st >= 2 ? 3 : 2;
-    const lift = st >= 4 ? 1 : 0; // stands a touch taller at the top stage
-
-    // hair behind the head
-    if (a.hair === 'long') { rect(11, 5 - lift, 12, 15 - lift, hc); rect(19, 5 - lift, 20, 15 - lift, hc); }
-    if (a.hair === 'pony') { rect(20, 5 - lift, 21, 7 - lift, hc); rect(21, 8 - lift, 22, 12 - lift, hc); set(21, 13 - lift, hc); }
-
-    // legs + shoes
-    for (const s of [1, -1]) {
-      const x0 = s > 0 ? CX + 1 : CX - 1 - legW;
-      rect(x0, 24, x0 + legW - 1, 29, skin);
-      set(s > 0 ? x0 : x0 + legW - 1, 29, skinD);
-      const shoe = st >= 3 ? of.top : '#ecebf5';
-      rect(s > 0 ? x0 : x0 - 1, 30, s > 0 ? x0 + legW : x0 + legW - 1, 31, shoe);
-      if (st >= 3) set(s > 0 ? x0 + legW : x0 - 1, 30, '#fff');
+    // shaded primitives: light from the upper left
+    function ellipse(cx, cy, rx, ry, P, opt = {}) {
+      for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const dx = (x - cx) / rx, dy = (y - cy) / ry, d = dx * dx + dy * dy;
+        if (d > 1 || (opt.maxY !== undefined && y > opt.maxY)) continue;
+        let c = P.base;
+        if (!opt.flat) { if (dx > 0.45 || dy > 0.7) c = P.dark; if (dx > 0.78) c = P.deep; if (dx < -0.35 && dy < -0.1 && d > 0.45) c = P.light; }
+        set(x, y, c);
+      }
     }
-    // shorts
-    sym(0, hip, 21, 22, of.bottom); sym(1, Math.max(2, legW), 23, 23, of.bottom);
-
-    // torso
-    sym(0, half, 13 - lift, 15 - lift, of.top);
-    sym(0, half, 16 - lift, 18, of.top);
-    sym(0, hip, 19, 20, of.top);
-    rect(CX - half, 13 - lift, CX - half, 20, topD); // side shading
-    set(CX - 1, 13 - lift, skin); set(CX, 13 - lift, skin); // neckline
-    if (st >= 2) { set(CX - 2, 16 - lift, topL); set(CX - 1, 15 - lift, topL); set(CX, 15 - lift, topL); set(CX + 1, 16 - lift, topL); }
-    if (st >= 4) { // champion medal
-      set(CX - 2, 14 - lift, '#ff4fa3'); set(CX + 1, 14 - lift, '#ff4fa3'); set(CX - 1, 15 - lift, '#ff4fa3'); set(CX, 15 - lift, '#ff4fa3');
-      rect(CX - 1, 16 - lift, CX, 17 - lift, '#ffd166'); set(CX - 1, 16 - lift, '#fff3c4');
+    function capsule(x1, y1, x2, y2, r, P) {
+      const vx = x2 - x1, vy = y2 - y1, L2 = vx * vx + vy * vy || 1;
+      for (let y = Math.floor(Math.min(y1, y2) - r); y <= Math.ceil(Math.max(y1, y2) + r); y++)
+        for (let x = Math.floor(Math.min(x1, x2) - r); x <= Math.ceil(Math.max(x1, x2) + r); x++) {
+          const t = Math.max(0, Math.min(1, ((x - x1) * vx + (y - y1) * vy) / L2));
+          const px = x1 + vx * t, py = y1 + vy * t, dx = x - px, dy = y - py, d = Math.hypot(dx, dy);
+          if (d > r) continue;
+          const side = dx * 0.85 + dy * 0.5; // toward lower right = shadow
+          set(x, y, side > r * 0.45 ? (side > r * 0.8 ? P.deep : P.dark) : side < -r * 0.55 ? P.light : P.base);
+        }
     }
-
-    // arms
-    for (const s of [1, -1]) {
-      const ax = s > 0 ? CX + half : CX - half - armW; // inner edge of the arm column
-      if (st >= 3) { // flex pose: upper arm out, forearm up, fist
-        const ux0 = s > 0 ? CX + half : CX - half - 4, ux1 = ux0 + 3;
-        rect(ux0, 13 - lift, ux1, 14 - lift, skin);
-        const fx0 = s > 0 ? ux1 - 1 : ux0, fx1 = fx0 + 1;
-        rect(fx0, 9 - lift, fx1, 12 - lift, skin);
-        rect(fx0 - (s > 0 ? 0 : 1), 7 - lift, fx1 + (s > 0 ? 1 : 0), 8 - lift, skin); // fist
-        set(s > 0 ? ux0 + 1 : ux1 - 1, 12 - lift, skin); // bicep bump
-        set(s > 0 ? ux0 + 2 : ux1 - 2, 12 - lift, skinD);
-        rect(fx0, 10 - lift, fx1, 10 - lift, of.top); // wristband
-      } else {
-        rect(ax, 13 - lift, ax + armW - 1, 20, skin);
-        rect(s > 0 ? ax + armW - 1 : ax, 14 - lift, s > 0 ? ax + armW - 1 : ax, 19, skinD);
-        rect(ax, 21, ax + armW - 1, 21, skin); // hand
-        if (st >= 2) rect(ax, 19, ax + armW - 1, 19, of.top); // wristband
+    function poly(pts, P) {
+      const ys = pts.map(q => q[1]), y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
+      for (let y = y0; y <= y1; y++) {
+        const xs = [];
+        for (let i = 0; i < pts.length; i++) {
+          const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+          if ((ay <= y + 0.5 && by > y + 0.5) || (by <= y + 0.5 && ay > y + 0.5)) xs.push(ax + (y + 0.5 - ay) * (bx - ax) / (by - ay));
+        }
+        xs.sort((p1, p2) => p1 - p2);
+        for (let k = 0; k + 1 < xs.length; k += 2) {
+          const l = Math.round(xs[k]), r = Math.round(xs[k + 1]) - 1, w = r - l + 1;
+          for (let x = l; x <= r; x++) {
+            const f = (x - l) / Math.max(1, w - 1);
+            set(x, y, f > 0.8 ? P.deep : f > 0.62 ? P.dark : f < 0.14 ? P.light : P.base);
+          }
+        }
       }
     }
 
-    // neck + head
-    rect(CX - 1, 12 - lift, CX, 12 - lift, skinD);
-    const hy = 4 - lift;
-    rect(12, hy, 19, hy + 7, skin);
-    for (const [x, y] of [[12, hy], [19, hy], [12, hy + 7], [19, hy + 7]]) set(x, y, null);
+    const sh = b.sh + m * 2.5, armR = b.arm + m * 1.1, legR = b.leg + m * 0.5;
+    const flex = st >= 3;
 
-    // hair on top
-    const hairTop = {
-      short: () => { rect(13, hy - 1, 18, hy - 1, hc); rect(12, hy, 19, hy + 1, hc); set(12, hy + 2, hc); set(19, hy + 2, hc); rect(14, hy - 1, 16, hy - 1, hcL); },
-      buzz: () => { rect(13, hy - 1, 18, hy - 1, hc); rect(12, hy, 19, hy, hc); set(12, hy + 1, hc); set(19, hy + 1, hc); },
-      long: () => { rect(13, hy - 1, 18, hy - 1, hc); rect(12, hy, 19, hy + 1, hc); rect(12, hy + 2, 12, hy + 6, hc); rect(19, hy + 2, 19, hy + 6, hc); rect(14, hy - 1, 16, hy - 1, hcL); },
-      pony: () => { rect(13, hy - 1, 18, hy - 1, hc); rect(12, hy, 19, hy + 1, hc); set(12, hy + 2, hc); set(19, hy + 2, hc); rect(14, hy - 1, 16, hy - 1, hcL); },
-      bun: () => { rect(14, hy - 3, 17, hy - 2, hc); rect(13, hy - 1, 18, hy - 1, hc); rect(12, hy, 19, hy + 1, hc); set(12, hy + 2, hc); set(19, hy + 2, hc); set(15, hy - 3, hcL); },
-      curly: () => { for (const x of [12, 13, 15, 16, 18, 19]) set(x, hy - 2, hc); rect(11, hy - 1, 20, hy + 1, hc); rect(11, hy + 2, 11, hy + 4, hc); rect(20, hy + 2, 20, hy + 4, hc); for (const x of [13, 16, 19]) set(x, hy - 1, hcL); },
+    // ---- hair behind the body ----
+    if (a.hair === 'long') { poly([[21, 12], [27, 12], [26, 40], [19, 38]], HC); poly([[37, 12], [43, 12], [45, 38], [38, 40]], HC); }
+    if (a.hair === 'pony') { capsule(41, 11, 47, 19, 3.2, HC); capsule(47, 19, 46, 33, 2.8, HC); capsule(46, 33, 44, 38, 1.8, HC); }
+
+    // ---- legs + shoes ----
+    const legX = Math.max(legR + 0.6, b.hip * 0.48);
+    for (const s of [-1, 1]) {
+      const lx = CX + s * legX - (s > 0 ? 0.5 : -0.5);
+      capsule(lx, 55, lx + s * 0.4, 64.5, legR, SK);
+      if (st >= 2) set(lx + s * 0.4 + 1, 60, SK.dark); // calf/knee definition
+      const shoe = st >= 3 ? TOP : pal('#efeef7');
+      const sx0 = Math.round(lx - legR - (s < 0 ? 1.5 : 0.5)), sx1 = Math.round(lx + legR + (s > 0 ? 1.5 : 0.5));
+      for (let y = 65; y <= 68; y++) for (let x = sx0; x <= sx1; x++) {
+        const f = (x - sx0) / (sx1 - sx0);
+        if (y === 65 && (x === sx0 || x === sx1)) continue;
+        set(x, y, y === 68 ? '#8f8aa6' : f > 0.7 ? shoe.dark : y === 65 ? shoe.light : shoe.base);
+      }
+      set(Math.round(lx) - 1, 66, shoe.deep); set(Math.round(lx) + 1, 66, shoe.deep); // laces
+    }
+
+    // ---- shorts ----
+    poly([[CX - b.wa - 0.5, 47], [CX + b.wa + 0.5, 47], [CX + b.hip + 1, 51], [CX + b.hip + 1.5, 57], [CX + 1.5, 57], [CX, 54], [CX - 1.5, 57], [CX - b.hip - 1.5, 57], [CX - b.hip - 1, 51]], BOT);
+    for (let x = Math.round(CX - b.wa); x <= Math.round(CX + b.wa); x++) set(x, 47, BOT.light);
+    for (const s of [-1, 1]) for (let y = 49; y <= 56; y++) set(CX + s * (b.hip + 0.5) - (s > 0 ? 1 : 0) + (y - 49) * 0.08 * s, y, TOP.base); // side stripe
+
+    // ---- torso (tank top) ----
+    poly([[CX - sh + 1.5, 29], [CX + sh - 1.5, 29], [CX + sh, 33], [CX + b.wa + 1, 41], [CX + b.wa + 0.5, 47.5], [CX - b.wa - 0.5, 47.5], [CX - b.wa - 1, 41], [CX - sh, 33]], TOP);
+    ellipse(CX, 28.5, 4.2, 3, SK, { flat: true }); // neckline
+    for (let x = Math.round(CX - b.wa); x <= Math.round(CX + b.wa); x++) set(x, 47, TOP.deep); // hem
+    set(CX - 3, 39, TOP.dark); set(CX - 2, 40, TOP.dark); set(CX + 3, 42, TOP.dark); set(CX + 4, 43, TOP.dark); // folds
+    if (st >= 2) for (let i = 0; i < 4; i++) { set(CX - 4 + i, 35 - i * 0.5 + 1.5, TOP.light); set(CX + 3 - i, 35 - i * 0.5 + 1.5, TOP.light); } // chevron
+    if (st >= 4) { // champion medal
+      for (let i = 0; i < 6; i++) { set(CX - 4 + i * 0.6, 29 + i, '#ff4fa3'); set(CX + 4 - i * 0.6, 29 + i, '#e0337f'); }
+      ellipse(CX, 37, 2.8, 2.8, pal('#ffcf4d'));
+      set(CX, 36, '#fff3c4'); set(CX - 1, 37, '#fff3c4'); set(CX + 1, 37, '#c9921a'); set(CX, 38, '#c9921a');
+    }
+
+    // ---- arms ----
+    for (const s of [-1, 1]) {
+      const shX = CX + s * (sh - 1.2), shY = 31.5;
+      if (flex) {
+        const ex = CX + s * (sh + 8.5), ey = 31, hx = ex + s * 0.5, hy = 20;
+        capsule(shX, shY, ex, ey, armR, SK);
+        ellipse(shX + s * 4.5, ey - 1.4, 2.3 + m * 0.5, 1.9 + m * 0.4, SK); // bicep
+        capsule(ex, ey, hx, hy + 2, armR - 0.3, SK);
+        ellipse(hx, hy, armR + 0.5, armR + 0.7, SK); // fist
+        for (let x = Math.round(hx - armR); x <= Math.round(hx + armR); x++) set(x, hy - 0.5, SK.dark); // knuckles
+        for (let x = Math.round(hx - armR - 0.4); x <= Math.round(hx + armR + 0.4); x++) { set(x, hy + 4, TOP.base); set(x, hy + 5, TOP.dark); } // wristband
+      } else {
+        const ex = CX + s * (sh + 1.5 + m), ey = 40.5, hx = CX + s * (sh + 2.5 + m), hy = 48;
+        capsule(shX, shY, ex, ey, armR + 0.2, SK);
+        capsule(ex, ey, hx, hy, armR, SK);
+        ellipse(hx, hy + 1.6, armR + 0.6, armR + 0.9, SK);
+        if (st >= 2) for (let x = Math.round(hx - armR - 0.4); x <= Math.round(hx + armR + 0.4); x++) { set(x, hy - 2, TOP.base); set(x, hy - 1, TOP.dark); }
+        if (m > 0) set(shX + s * 2, 35, SK.dark); // shoulder definition
+      }
+    }
+
+    // ---- neck, ears, head ----
+    for (let y = 25; y <= 28; y++) for (let x = CX - 3; x <= CX + 2; x++) set(x, y, x >= CX + 1 || y === 25 ? SK.dark : SK.base);
+    ellipse(CX - 10.2, 18.5, 2, 2.8, SK, { flat: true }); ellipse(CX + 10.2, 18.5, 2, 2.8, SK);
+    set(CX - 10, 18.5, SK.dark); set(CX + 10, 18.5, SK.deep);
+    ellipse(CX, 17, 9.8, 10.6, SK);
+    for (let x = CX - 5; x <= CX + 6; x++) set(x, 26.5, SK.dark); // jaw shadow
+
+    // ---- hair on top ----
+    const capY = 12.5;
+    const cap = (ry = 7.5, maxY = 15) => ellipse(CX, capY, 11, ry, HC, { maxY });
+    const fringe = () => { for (let x = CX - 8; x <= CX + 8; x++) { const yb = 11 + ((x * 7) % 3); for (let y = 8; y <= yb; y++) set(x, y, HC.base); } };
+    const strands = () => { for (const [x, y] of [[CX - 6, 8], [CX - 5, 9], [CX - 1, 7], [CX, 8], [CX + 4, 8], [CX + 5, 9]]) set(x, y, HC.dark); for (const [x, y] of [[CX - 4, 6], [CX - 3, 6], [CX - 2, 5], [CX + 1, 5]]) set(x, y, HC.light); };
+    const sides = (to) => { for (let y = 11; y <= to; y++) { set(CX - 10, y, HC.base); set(CX - 9, y, HC.dark); set(CX + 9, y, HC.dark); set(CX + 10, y, HC.deep); } };
+    const hairs = {
+      short: () => { cap(); fringe(); sides(18); strands(); },
+      long: () => { cap(); fringe(); sides(22); strands(); },
+      pony: () => { cap(7.5, 14); fringe(); sides(16); strands(); ellipse(CX + 10, 10, 2.2, 2.2, TOP); },
+      bun: () => { ellipse(CX, 4.5, 4.8, 4.2, HC); cap(); fringe(); sides(17); strands(); },
+      curly: () => { for (const [x, y] of [[-9, 12], [-8, 8], [-5, 5], [-1, 4], [3, 4], [7, 6], [9, 9], [10, 13], [-10, 16], [10, 17]]) ellipse(CX + x, y + 1, 3.4, 3.2, HC); fringe(); },
+      buzz: () => { ellipse(CX, 13, 10.3, 7.2, HC, { maxY: 12 }); for (let x = CX - 8; x <= CX + 8; x += 2) set(x, 9 + (x % 3 === 0 ? 1 : 0), HC.light); },
     };
-    (hairTop[a.hair] || hairTop.short)();
-    if (st >= 1) rect(12, hy + 1, 19, hy + 1, of.top); // headband
+    (hairs[a.hair] || hairs.short)();
+    if (st >= 1) for (let x = CX - 10; x <= CX + 10; x++) { set(x, 10, TOP.light); set(x, 11, x > CX + 5 ? TOP.dark : TOP.base); } // headband
 
-    // face
-    rect(14, hy + 3, 14, hy + 4, INK); rect(17, hy + 3, 17, hy + 4, INK);
-    set(14, hy + 3, '#3a2b4a'); set(17, hy + 3, '#3a2b4a');
-    if (vit > 0.25 || st >= 2) { set(13, hy + 5, '#ff8fb5'); set(18, hy + 5, '#ff8fb5'); }
-    if (st >= 3) { rect(15, hy + 6, 16, hy + 6, '#7a2e3a'); set(14, hy + 5, '#7a2e3a'); set(17, hy + 5, '#7a2e3a'); }
-    else rect(15, hy + 6, 16, hy + 6, '#7a2e3a');
+    // ---- face ----
+    const ey = 19;
+    for (const ex of [CX - 4.5, CX + 3.5]) {
+      for (let x = ex - 1; x <= ex + 1; x++) set(x, ey, '#ffffff');
+      set(ex, ey - 1, '#ffffff'); set(ex, ey + 1, '#ffffff');
+      set(ex, ey, '#3b2618'); set(ex + 1, ey, '#3b2618'); set(ex, ey + 1, '#1a0f0a'); set(ex + 1, ey + 1, '#3b2618');
+      set(ex, ey, '#1a0f0a'); set(ex + 1, ey - 1, '#ffffff');
+      for (let x = ex - 1; x <= ex + 2; x++) set(x, ey - 3 - (st >= 3 && x === ex - 1 ? 1 : 0), HC.deep); // brows
+    }
+    set(CX, 21, SK.dark); set(CX, 22, SK.deep); // nose
+    if (vit > 0.25 || st >= 2) for (const bx of [CX - 6, CX + 5]) { set(bx, 22, '#ff8fb5'); set(bx + 1, 22, '#ff9ec0'); }
+    if (st >= 3) { // big grin
+      for (let x = CX - 3; x <= CX + 2; x++) set(x, 24, '#7a2e3a');
+      for (let x = CX - 2; x <= CX + 1; x++) set(x, 25, '#ffffff');
+      set(CX - 1, 26, '#7a2e3a'); set(CX, 26, '#7a2e3a'); set(CX - 3, 23, '#7a2e3a'); set(CX + 2, 23, '#7a2e3a');
+    } else if (st >= 1 || vit > 0.4) { for (let x = CX - 2; x <= CX + 1; x++) set(x, 24, '#7a2e3a'); set(CX - 3, 23, '#7a2e3a'); set(CX + 2, 23, '#7a2e3a'); }
+    else { for (let x = CX - 1; x <= CX; x++) set(x, 24, '#7a2e3a'); }
 
-    // outline pass
+    // ---- outline ----
     const filled = (x, y) => x >= 0 && x < W && y >= 0 && y < H && g[y][x] && g[y][x] !== INK;
-    const outline = [];
+    const edge = [];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
-      if (!g[y][x] && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) outline.push([x, y]);
-    for (const [x, y] of outline) g[y][x] = INK;
+      if (!g[y][x] && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) edge.push([x, y]);
+    for (const [x, y] of edge) g[y][x] = INK;
 
-    // aura, shadow, sparkles
+    // ---- aura, shadow, sparkles, then pixels ----
     const out = [];
-    const glow = 0.12 + vit * 0.35 + (st / 4) * 0.25;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const glow = 0.12 + vit * 0.35 + m * 0.25;
+    for (let y = 0; y < H; y += 2) for (let x = (y / 2) % 2 ? 1 : 0; x < W; x += 2) {
       if (g[y][x]) continue;
-      const d = Math.hypot((x - 15.5) / 14, (y - 17) / 17);
-      if (d < 1 && (x + y) % 2 === 0) out.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="${of.top}" opacity="${(glow * (1 - d)).toFixed(2)}"/>`);
+      const d = Math.hypot((x - 31.5) / 30, (y - 35) / 36);
+      if (d < 1) out.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="${of.top}" opacity="${(glow * (1 - d) * 1.3).toFixed(2)}"/>`);
     }
-    out.push(`<rect x="9" y="33" width="14" height="1" fill="#000" opacity=".35"/><rect x="11" y="34" width="10" height="1" fill="#000" opacity=".2"/>`);
-    if (vit > 0.5 || st >= 3) for (const [x, y] of [[4, 6], [27, 10], [5, 22], [26, 25]]) {
-      out.push(`<rect x="${x}" y="${y - 1}" width="1" height="3" fill="#fff"/><rect x="${x - 1}" y="${y}" width="3" height="1" fill="#fff"/>`);
+    out.push(`<rect x="18" y="69" width="28" height="1" fill="#000" opacity=".35"/><rect x="21" y="70" width="22" height="1" fill="#000" opacity=".22"/>`);
+    if (vit > 0.5 || st >= 3) for (const [x, y, r] of [[5, 6, 2], [59, 5, 2], [5, 46, 3], [58, 48, 3]]) {
+      out.push(`<rect x="${x}" y="${y - r}" width="1" height="${r * 2 + 1}" fill="#fff"/><rect x="${x - r}" y="${y}" width="${r * 2 + 1}" height="1" fill="#fff"/>`);
     }
-    // pixels, merged into horizontal runs
     for (let y = 0; y < H; y++) {
       let x = 0;
       while (x < W) {
