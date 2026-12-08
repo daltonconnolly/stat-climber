@@ -1,0 +1,9 @@
+{
+  "appId": "app.statclimber",
+  "appName": "Stat Climber",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0b0b12" },
+  "plugins": {
+    "LocalNotifications": { "iconColor": "#ff4fa3" }
+  }
+}

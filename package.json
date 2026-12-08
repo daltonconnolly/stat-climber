@@ -1,0 +1,19 @@
+{
+  "name": "stat-climber",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stat Climber: Simple Fitness. Android app built with Capacitor.",
+  "scripts": {
+    "serve": "npx --yes http-server www -p 8080 -c-1",
+    "sync": "npx cap sync android",
+    "android": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}
